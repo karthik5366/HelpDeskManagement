@@ -32,7 +32,14 @@ namespace HelpDesk.Tests
 
             var result = await _controller.GetAllTickets();
 
-            Assert.IsType<OkObjectResult>(result);
+            var okResult = Assert.IsType<OkObjectResult>(result);
+            var tickets = Assert.IsType<List<Ticket>>(okResult.Value);
+            var ticket = Assert.Single(tickets);
+            Assert.Equal(1, ticket.Id);
+            Assert.Equal("Software Issue", ticket.Title);
+            Assert.Equal("High", ticket.Priority);
+            Assert.Equal("Open", ticket.Status);
+            _mockRepo.Verify(repo => repo.GetAllTicketsAsync(), Times.Once);
         }
 
         // Test 2: GetTicketById_ReturnsOkResult_WhenTicketExists
@@ -44,18 +51,23 @@ namespace HelpDesk.Tests
 
             var result = await _controller.GetTicketById(1);
 
-            Assert.IsType<OkObjectResult>(result);
+            var okResult = Assert.IsType<OkObjectResult>(result);
+            var ticket = Assert.IsType<Ticket>(okResult.Value);
+            Assert.Equal(1, ticket.Id);
+            Assert.Equal("Hardware Issue", ticket.Title);
+            _mockRepo.Verify(repo => repo.GetTicketByIdAsync(1), Times.Once);
         }
 
         // Test 3: GetTicketById_ReturnsNotFound_WhenTicketDoesNotExist
         [Fact]
         public async Task GetTicketById_ReturnsNotFound_WhenTicketDoesNotExist()
         {
-            _mockRepo.Setup(repo => repo.GetTicketByIdAsync(99)).ReturnsAsync((Ticket)null);
+            _mockRepo.Setup(repo => repo.GetTicketByIdAsync(99)).ReturnsAsync((Ticket?)null);
 
             var result = await _controller.GetTicketById(99);
 
             Assert.IsType<NotFoundResult>(result);
+            _mockRepo.Verify(repo => repo.GetTicketByIdAsync(99), Times.Once);
         }
 
         // Test 4: CreateTicket_ReturnsOkResult_WhenTicketIsCreatedSuccessfully
@@ -68,15 +80,17 @@ namespace HelpDesk.Tests
             var result = await _controller.CreateTicket(newTicket);
 
             Assert.IsType<OkResult>(result);
+            _mockRepo.Verify(repo => repo.CreateTicketAsync(newTicket), Times.Once);
         }
 
         // Test 5: CreateTicket_ReturnsBadRequest_WhenTicketIsNull
         [Fact]
         public async Task CreateTicket_ReturnsBadRequest_WhenTicketIsNull()
         {
-            var result = await _controller.CreateTicket(null);
+            var result = await _controller.CreateTicket(null!);
 
             Assert.IsType<BadRequestResult>(result);
+            _mockRepo.Verify(repo => repo.CreateTicketAsync(It.IsAny<Ticket>()), Times.Never);
         }
 
         // Test 6: GetTicketsByStatus_ReturnsOkResult_WhenMatchingTicketsExist
@@ -85,13 +99,18 @@ namespace HelpDesk.Tests
         {
             var mockTickets = new List<Ticket>
             {
-                new Ticket { Id = 1, Status = "Open" }
+                new Ticket { Id = 1, Title = "Printer Offline", Status = "Open" }
             };
             _mockRepo.Setup(repo => repo.GetTicketsByStatusAsync("Open")).ReturnsAsync(mockTickets);
 
             var result = await _controller.GetTicketsByStatus("Open");
 
-            Assert.IsType<OkObjectResult>(result);
+            var okResult = Assert.IsType<OkObjectResult>(result);
+            var tickets = Assert.IsType<List<Ticket>>(okResult.Value);
+            var ticket = Assert.Single(tickets);
+            Assert.Equal(1, ticket.Id);
+            Assert.Equal("Open", ticket.Status);
+            _mockRepo.Verify(repo => repo.GetTicketsByStatusAsync("Open"), Times.Once);
         }
     }
 }

@@ -1,6 +1,44 @@
-@HelpDesk.Api_HostAddress = http://localhost:5247
+@HelpDesk.Api_HostAddress = https://localhost:7059
+@TicketId = 1
 
-GET {{HelpDesk.Api_HostAddress}}/weatherforecast/
+### 1. Get all tickets
+GET {{HelpDesk.Api_HostAddress}}/api/Ticket/All
 Accept: application/json
 
-###
+### 2. Get a ticket by id
+GET {{HelpDesk.Api_HostAddress}}/api/Ticket/{{TicketId}}
+Accept: application/json
+
+### 3. Get tickets by status (Open, In Progress, Closed)
+GET {{HelpDesk.Api_HostAddress}}/api/Ticket/Status/Open
+Accept: application/json
+
+### 4. Create a ticket
+POST {{HelpDesk.Api_HostAddress}}/api/Ticket
+Content-Type: application/json
+
+{
+  "title": "Unable to connect to VPN",
+  "description": "VPN client fails with error 809 when working from home.",
+  "priority": "High",
+  "status": "Open",
+  "raisedBy": "Karthik Polisetti",
+  "createdDate": "2026-12-27T10:00:00"
+}
+
+### 5. Update a ticket
+PUT {{HelpDesk.Api_HostAddress}}/api/Ticket/{{TicketId}}
+Content-Type: application/json
+
+{
+  "id": 1,
+  "title": "Unable to connect to VPN",
+  "description": "Escalated to the network team to investigate error 809.",
+  "priority": "High",
+  "status": "In Progress",
+  "raisedBy": "Karthik Polisetti",
+  "createdDate": "2026-12-27T10:00:00"
+}
+
+### 6. Delete a ticket
+DELETE {{HelpDesk.Api_HostAddress}}/api/Ticket/{{TicketId}}

@@ -1,5 +1,6 @@
 ﻿using HelpDesk.Api.Models;
 using System.Collections.Generic;
+using System.Net;
 using System.Net.Http;
 using System.Net.Http.Json;
 using System.Threading.Tasks;
@@ -20,24 +21,34 @@ namespace HelpDesk.Mvc.Services
             return await _httpClient.GetFromJsonAsync<List<Ticket>>("api/Ticket/All") ?? new List<Ticket>();
         }
 
-        public async Task<Ticket> GetTicketByIdAsync(int id)
+        public async Task<Ticket?> GetTicketByIdAsync(int id)
         {
-            return await _httpClient.GetFromJsonAsync<Ticket>($"api/Ticket/{id}");
+            using var response = await _httpClient.GetAsync($"api/Ticket/{id}");
+            if (response.StatusCode == HttpStatusCode.NotFound)
+            {
+                return null;
+            }
+
+            response.EnsureSuccessStatusCode();
+            return await response.Content.ReadFromJsonAsync<Ticket>();
         }
 
         public async Task CreateTicketAsync(Ticket ticket)
         {
-            await _httpClient.PostAsJsonAsync("api/Ticket", ticket);
+            using var response = await _httpClient.PostAsJsonAsync("api/Ticket", ticket);
+            response.EnsureSuccessStatusCode();
         }
 
         public async Task UpdateTicketAsync(int id, Ticket ticket)
         {
-            await _httpClient.PutAsJsonAsync($"api/Ticket/{id}", ticket);
+            using var response = await _httpClient.PutAsJsonAsync($"api/Ticket/{id}", ticket);
+            response.EnsureSuccessStatusCode();
         }
 
         public async Task DeleteTicketAsync(int id)
         {
-            await _httpClient.DeleteAsync($"api/Ticket/{id}");
+            using var response = await _httpClient.DeleteAsync($"api/Ticket/{id}");
+            response.EnsureSuccessStatusCode();
         }
 
         public async Task<List<Ticket>> GetTicketsByStatusAsync(string status)

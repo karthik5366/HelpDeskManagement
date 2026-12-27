@@ -1,7 +1,9 @@
 using HelpDesk.Api.Models;
+using HelpDesk.Mvc.Models;
 using HelpDesk.Mvc.Services;
 using Microsoft.AspNetCore.Mvc;
 using System;
+using System.Diagnostics;
 using System.Linq;
 using System.Threading.Tasks;
 
@@ -66,7 +68,12 @@ namespace HelpDesk.Mvc.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(Ticket ticket)
         {
-            ticket.Status = "Open"; // Hardcoded rule as per assignment prompt
+            if (!ModelState.IsValid)
+            {
+                return View(ticket);
+            }
+
+            ticket.Status = "Open"; // New tickets always start as Open
             ticket.CreatedDate = DateTime.Now;
             await _ticketService.CreateTicketAsync(ticket);
             return RedirectToAction(nameof(Index));
@@ -85,15 +92,34 @@ namespace HelpDesk.Mvc.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(Ticket ticket)
         {
+            if (!ModelState.IsValid)
+            {
+                return View(ticket);
+            }
+
+            var existing = await _ticketService.GetTicketByIdAsync(ticket.Id);
+            if (existing == null) return NotFound();
+
             await _ticketService.UpdateTicketAsync(ticket.Id, ticket);
             return RedirectToAction(nameof(Index));
         }
 
-        // 6. Delete Ticket
+        // 6. Delete Ticket (POST only to prevent accidental deletes via GET links)
+        [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> Delete(int id)
         {
+            var existing = await _ticketService.GetTicketByIdAsync(id);
+            if (existing == null) return NotFound();
+
             await _ticketService.DeleteTicketAsync(id);
             return RedirectToAction(nameof(Index));
+        }
+
+        [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
+        public IActionResult Error()
+        {
+            return View(new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });
         }
     }
 }
