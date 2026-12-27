@@ -18,12 +18,12 @@ namespace HelpDesk.Api.Repositories
 
         public async Task<List<Ticket>> GetAllTicketsAsync()
         {
-            return await _context.Tickets.ToListAsync();
+            return await _context.Tickets.AsNoTracking().ToListAsync();
         }
 
         public async Task<Ticket?> GetTicketByIdAsync(int id)
         {
-            return await _context.Tickets.FindAsync(id);
+            return await _context.Tickets.AsNoTracking().FirstOrDefaultAsync(t => t.Id == id);
         }
 
         public async Task<int> CreateTicketAsync(Ticket ticket)
@@ -35,7 +35,15 @@ namespace HelpDesk.Api.Repositories
 
         public async Task UpdateTicketAsync(Ticket ticket)
         {
-            _context.Tickets.Update(ticket);
+            var existing = await _context.Tickets.FindAsync(ticket.Id);
+            if (existing != null)
+            {
+                _context.Entry(existing).CurrentValues.SetValues(ticket);
+            }
+            else
+            {
+                _context.Tickets.Update(ticket);
+            }
             await _context.SaveChangesAsync();
         }
 
