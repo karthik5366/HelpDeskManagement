@@ -151,6 +151,15 @@ CI (`.github/workflows/ci.yml`) runs on Ubuntu with .NET 10.0.x:
 `dotnet restore`, `dotnet build --no-restore --configuration Release`,
 `dotnet test --no-build --configuration Release`.
 
+## RAG Documentation Evaluation
+
+As part of the MPOnline internship, this project's documentation was used to
+evaluate how accurately a Retrieval-Augmented Generation (RAG) assistant
+answers grounded technical questions (10/10 in-scope) and refuses
+out-of-scope or unimplemented queries without hallucinating (5/5 cleanly
+refused). See [docs/rag-evaluation.md](docs/rag-evaluation.md) for the full
+Q&A tables and observation report.
+
 ## Project structure
 
 ```
@@ -159,6 +168,8 @@ HelpDeskManagement.slnx
 │                          HelpDeskContext, Migrations, appsettings.example.json
 ├── HelpDesk.Mvc/          MVC UI: HomeController, TicketService, Razor views
 ├── HelpDesk.Tests/        xUnit tests (TicketControllerTests)
+├── docs/
+│   └── rag-evaluation.md  RAG Q&A evaluation & observation report
 ├── .github/workflows/ci.yml
 ├── LICENSE                MIT
 └── README.md
