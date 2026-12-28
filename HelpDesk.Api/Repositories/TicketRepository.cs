@@ -75,6 +75,76 @@ public sealed class TicketRepository : ITicketRepository
         return new TicketSummaryResponse(total, open, inProgress, closed);
     }
 
+    public async Task<PagedResponse<Ticket>> SearchTicketsAsync(
+        TicketQueryParameters query,
+        CancellationToken cancellationToken = default)
+    {
+        var page = query.GetNormalizedPage();
+        var pageSize = query.GetNormalizedPageSize();
+        var filtered = BuildFilteredQuery(query);
+
+        var totalCount = await filtered.CountAsync(cancellationToken);
+        var items = await filtered
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(cancellationToken);
+
+        return new PagedResponse<Ticket>(items, page, pageSize, totalCount);
+    }
+
+    public async Task<List<Ticket>> GetFilteredTicketsAsync(
+        TicketQueryParameters query,
+        CancellationToken cancellationToken = default)
+    {
+        return await BuildFilteredQuery(query).ToListAsync(cancellationToken);
+    }
+
+    private IQueryable<Ticket> BuildFilteredQuery(TicketQueryParameters query)
+    {
+        IQueryable<Ticket> q = _context.Tickets.AsNoTracking();
+
+        var status = query.GetNormalizedStatus();
+        if (status is not null)
+        {
+            q = q.Where(t => t.Status == status);
+        }
+
+        var priority = query.GetNormalizedPriority();
+        if (priority is not null)
+        {
+            q = q.Where(t => t.Priority == priority);
+        }
+
+        var search = query.GetNormalizedSearchTerm();
+        if (search is not null)
+        {
+            var term = search.ToLowerInvariant();
+            q = q.Where(t =>
+                t.Title.ToLower().Contains(term) ||
+                t.Description.ToLower().Contains(term) ||
+                t.RaisedBy.ToLower().Contains(term));
+        }
+
+        return query.GetNormalizedSort() switch
+        {
+            TicketQueryParameters.SortOldest => q.OrderBy(t => t.CreatedDate).ThenBy(t => t.Id),
+            TicketQueryParameters.SortPriority => q
+                .OrderBy(t => t.Priority == TicketConstants.PriorityHigh ? 0
+                    : t.Priority == TicketConstants.PriorityMedium ? 1
+                    : 2)
+                .ThenByDescending(t => t.CreatedDate)
+                .ThenByDescending(t => t.Id),
+            TicketQueryParameters.SortStatus => q
+                .OrderBy(t => t.Status == TicketConstants.StatusOpen ? 0
+                    : t.Status == TicketConstants.StatusInProgress ? 1
+                    : 2)
+                .ThenByDescending(t => t.CreatedDate)
+                .ThenByDescending(t => t.Id),
+            TicketQueryParameters.SortTitle => q.OrderBy(t => t.Title).ThenByDescending(t => t.Id),
+            _ => q.OrderByDescending(t => t.CreatedDate).ThenByDescending(t => t.Id)
+        };
+    }
+
     public async Task<int> CreateTicketAsync(Ticket ticket, CancellationToken cancellationToken = default)
     {
         // Enforce server-assigned fields regardless of what callers populate.

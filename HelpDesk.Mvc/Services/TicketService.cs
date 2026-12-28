@@ -29,6 +29,27 @@ public sealed class TicketService : ITicketService
             ?? new TicketSummaryResponse(0, 0, 0, 0);
     }
 
+    public async Task<PagedResponse<TicketResponse>> SearchTicketsAsync(
+        TicketQueryParameters query,
+        CancellationToken cancellationToken = default)
+    {
+        var queryString = query.ToQueryString(includePaging: true);
+        using var response = await _httpClient.GetAsync($"api/Ticket/Search?{queryString}", cancellationToken);
+        await EnsureSuccessOrThrowAsync(response, cancellationToken);
+        return await response.Content.ReadFromJsonAsync<PagedResponse<TicketResponse>>(cancellationToken)
+            ?? new PagedResponse<TicketResponse>([], query.GetNormalizedPage(), query.GetNormalizedPageSize(), 0);
+    }
+
+    public async Task<byte[]> ExportTicketsCsvAsync(
+        TicketQueryParameters query,
+        CancellationToken cancellationToken = default)
+    {
+        var queryString = query.ToQueryString(includePaging: false);
+        using var response = await _httpClient.GetAsync($"api/Ticket/Export?{queryString}", cancellationToken);
+        await EnsureSuccessOrThrowAsync(response, cancellationToken);
+        return await response.Content.ReadAsByteArrayAsync(cancellationToken);
+    }
+
     public async Task<TicketResponse?> GetTicketByIdAsync(int id, CancellationToken cancellationToken = default)
     {
         using var response = await _httpClient.GetAsync($"api/Ticket/{id}", cancellationToken);

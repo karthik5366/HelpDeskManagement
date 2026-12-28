@@ -42,38 +42,98 @@ public class HomeController : Controller
         }
     }
 
-    // 2. View All Tickets & Filter Tickets by Status
-    public async Task<IActionResult> Index(string? statusFilter, CancellationToken cancellationToken = default)
+    // 2. View Tickets with SQL-backed Search, Filter, Sort & Pagination
+    public async Task<IActionResult> Index(
+        string? q,
+        string? statusFilter,
+        string? status,
+        string? priority,
+        string? sort,
+        int page = TicketQueryParameters.DefaultPage,
+        int pageSize = TicketQueryParameters.DefaultPageSize,
+        CancellationToken cancellationToken = default)
     {
+        var effectiveStatus = !string.IsNullOrWhiteSpace(status) ? status : statusFilter;
+        var query = new TicketQueryParameters
+        {
+            Q = q,
+            Status = effectiveStatus,
+            Priority = priority,
+            Sort = sort,
+            Page = page,
+            PageSize = pageSize
+        };
+
+        var normalizedStatus = query.GetNormalizedStatus();
+        if (normalizedStatus is not null && !TicketConstants.IsValidStatus(normalizedStatus))
+        {
+            _logger.LogWarning("Rejected invalid MVC status filter: {StatusFilter}.", normalizedStatus);
+            TempData["ErrorMessage"] = "Invalid status filter. Showing all statuses.";
+            query.Status = null;
+        }
+
+        var normalizedPriority = query.GetNormalizedPriority();
+        if (normalizedPriority is not null && !TicketConstants.IsValidPriority(normalizedPriority))
+        {
+            _logger.LogWarning("Rejected invalid MVC priority filter: {Priority}.", normalizedPriority);
+            TempData["ErrorMessage"] = "Invalid priority filter. Showing all priorities.";
+            query.Priority = null;
+        }
+
+        query.Sort = query.GetNormalizedSort();
+        query.Page = query.GetNormalizedPage();
+        query.PageSize = query.GetNormalizedPageSize();
+
         try
         {
-            if (string.IsNullOrWhiteSpace(statusFilter) ||
-                string.Equals(statusFilter, "All", StringComparison.Ordinal))
+            var results = await _ticketService.SearchTicketsAsync(query, cancellationToken);
+            ViewBag.CurrentFilter = query.GetNormalizedStatus() ?? "All";
+            return View(new TicketListViewModel
             {
-                ViewBag.CurrentFilter = "All";
-                var tickets = await _ticketService.GetAllTicketsAsync(cancellationToken);
-                return View(tickets);
-            }
-
-            if (!TicketConstants.IsValidStatus(statusFilter))
-            {
-                _logger.LogWarning("Rejected invalid MVC status filter: {StatusFilter}.", statusFilter);
-                TempData["ErrorMessage"] = "Invalid status filter. Showing all tickets.";
-                ViewBag.CurrentFilter = "All";
-                var allTickets = await _ticketService.GetAllTicketsAsync(cancellationToken);
-                return View(allTickets);
-            }
-
-            ViewBag.CurrentFilter = statusFilter;
-            var filteredTickets = await _ticketService.GetTicketsByStatusAsync(statusFilter, cancellationToken);
-            return View(filteredTickets);
+                Results = results,
+                Query = query
+            });
         }
         catch (Exception ex) when (IsApiUnavailable(ex))
         {
             _logger.LogError(ex, "Failed to load tickets from API.");
             TempData["ErrorMessage"] = "Unable to retrieve tickets from the help desk API right now.";
-            ViewBag.CurrentFilter = statusFilter ?? "All";
-            return View(new List<TicketResponse>());
+            ViewBag.CurrentFilter = query.GetNormalizedStatus() ?? "All";
+            return View(new TicketListViewModel
+            {
+                Results = new PagedResponse<TicketResponse>([], query.Page, query.PageSize, 0),
+                Query = query
+            });
+        }
+    }
+
+    // 2b. Export filtered tickets as formula-safe CSV
+    [HttpGet]
+    public async Task<IActionResult> Export(
+        string? q,
+        string? status,
+        string? priority,
+        string? sort,
+        CancellationToken cancellationToken = default)
+    {
+        var query = new TicketQueryParameters
+        {
+            Q = q,
+            Status = status,
+            Priority = priority,
+            Sort = sort
+        };
+
+        try
+        {
+            var csvBytes = await _ticketService.ExportTicketsCsvAsync(query, cancellationToken);
+            return File(csvBytes, "text/csv; charset=utf-8", "tickets-export.csv");
+        }
+        catch (Exception ex) when (IsApiUnavailable(ex))
+        {
+            _logger.LogError(ex, "Failed to export tickets CSV from API.");
+            TempData["ErrorMessage"] = "Unable to export tickets right now. Please try again.";
+            return RedirectToAction(nameof(Index), new { q, status, priority, sort });
         }
     }
 

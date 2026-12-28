@@ -1,5 +1,7 @@
+using System.Text;
 using HelpDesk.Api.Models;
 using HelpDesk.Api.Repositories;
+using HelpDesk.Api.Services;
 using HelpDesk.Contracts;
 using Microsoft.AspNetCore.Mvc;
 
@@ -34,6 +36,53 @@ public class TicketController : ControllerBase
     {
         var summary = await _repository.GetSummaryAsync(cancellationToken);
         return Ok(summary);
+    }
+
+    // GET: /api/Ticket/Search?q=&status=&priority=&sort=&page=&pageSize=
+    [HttpGet("Search")]
+    [ProducesResponseType<PagedResponse<TicketResponse>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> SearchTickets(
+        [FromQuery] TicketQueryParameters query,
+        CancellationToken cancellationToken = default)
+    {
+        var validationError = ValidateFilterParameters(query);
+        if (validationError is not null)
+        {
+            return validationError;
+        }
+
+        var result = await _repository.SearchTicketsAsync(query, cancellationToken);
+        var mapped = new PagedResponse<TicketResponse>(
+            result.Items.Select(ToResponse).ToList(),
+            result.Page,
+            result.PageSize,
+            result.TotalCount);
+
+        return Ok(mapped);
+    }
+
+    // GET: /api/Ticket/Export?q=&status=&priority=&sort=
+    [HttpGet("Export")]
+    [Produces("text/csv")]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> ExportTickets(
+        [FromQuery] TicketQueryParameters query,
+        CancellationToken cancellationToken = default)
+    {
+        var validationError = ValidateFilterParameters(query);
+        if (validationError is not null)
+        {
+            return validationError;
+        }
+
+        var tickets = await _repository.GetFilteredTicketsAsync(query, cancellationToken);
+        var csv = TicketCsvExporter.BuildCsv(tickets);
+        var bytes = Encoding.UTF8.GetBytes(csv);
+
+        _logger.LogInformation("Exported {Count} ticket(s) as CSV.", tickets.Count);
+        return File(bytes, "text/csv; charset=utf-8", "tickets-export.csv");
     }
 
     // GET: /api/Ticket/{id}
@@ -213,6 +262,35 @@ public class TicketController : ControllerBase
 
         _logger.LogInformation("Added comment event {EventId} to ticket {TicketId}.", created.Id, id);
         return CreatedAtAction(nameof(GetEvents), new { id }, ToEventResponse(created));
+    }
+
+    private IActionResult? ValidateFilterParameters(TicketQueryParameters query)
+    {
+        var errors = new Dictionary<string, string[]>();
+
+        var status = query.GetNormalizedStatus();
+        if (status is not null && !TicketConstants.IsValidStatus(status))
+        {
+            errors["status"] = [$"Status must be one of: {string.Join(", ", TicketConstants.Statuses)}."];
+        }
+
+        var priority = query.GetNormalizedPriority();
+        if (priority is not null && !TicketConstants.IsValidPriority(priority))
+        {
+            errors["priority"] = [$"Priority must be one of: {string.Join(", ", TicketConstants.Priorities)}."];
+        }
+
+        if (errors.Count == 0)
+        {
+            return null;
+        }
+
+        _logger.LogWarning("Rejected invalid ticket filter parameters: {Keys}.", string.Join(", ", errors.Keys));
+        return ValidationProblem(new ValidationProblemDetails(errors)
+        {
+            Title = "Invalid filter parameter",
+            Status = StatusCodes.Status400BadRequest
+        });
     }
 
     private static TicketResponse ToResponse(Ticket ticket) =>
