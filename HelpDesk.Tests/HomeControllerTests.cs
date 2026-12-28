@@ -1,5 +1,6 @@
 using HelpDesk.Contracts;
 using HelpDesk.Mvc.Controllers;
+using HelpDesk.Mvc.Models;
 using HelpDesk.Mvc.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -27,7 +28,7 @@ public class HomeControllerTests
     public async Task Dashboard_UsesSummaryCounts()
     {
         _mockService.Setup(s => s.GetSummaryAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new TicketSummaryResponse(12, 5, 4, 3));
+            .ReturnsAsync(new TicketSummaryResponse(12, 5, 4, 3, LowPriority: 2, MediumPriority: 6, HighPriority: 4));
 
         var result = await _controller.Dashboard();
 
@@ -36,6 +37,9 @@ public class HomeControllerTests
         Assert.Equal(5, _controller.ViewBag.OpenTickets);
         Assert.Equal(4, _controller.ViewBag.InProgressTickets);
         Assert.Equal(3, _controller.ViewBag.ClosedTickets);
+        Assert.Equal(2, _controller.ViewBag.LowPriorityTickets);
+        Assert.Equal(6, _controller.ViewBag.MediumPriorityTickets);
+        Assert.Equal(4, _controller.ViewBag.HighPriorityTickets);
         _mockService.Verify(s => s.GetAllTicketsAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -59,16 +63,48 @@ public class HomeControllerTests
         {
             new(1, "T1", "D1", "High", "Open", "Karthik", DateTime.UtcNow)
         };
-        _mockService.Setup(s => s.GetAllTicketsAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(allTickets);
+        var paged = new PagedResponse<TicketResponse>(allTickets, 1, 10, 1);
+        _mockService.Setup(s => s.SearchTicketsAsync(It.IsAny<TicketQueryParameters>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(paged);
 
-        var result = await _controller.Index("InvalidStatus");
+        var result = await _controller.Index(null, "InvalidStatus", null, null, null);
 
         var view = Assert.IsType<ViewResult>(result);
-        Assert.Equal(allTickets, view.Model);
+        var model = Assert.IsType<TicketListViewModel>(view.Model);
+        Assert.Equal(allTickets, model.Results.Items);
         Assert.Equal("All", _controller.ViewBag.CurrentFilter);
+        Assert.Null(model.Query.Status);
         Assert.NotNull(_controller.TempData["ErrorMessage"]);
         _mockService.Verify(s => s.GetTicketsByStatusAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Export_ReturnsCsvFileWithAttachmentName()
+    {
+        var bytes = System.Text.Encoding.UTF8.GetBytes("Id,Title\r\n1,Test\r\n");
+        _mockService.Setup(s => s.ExportTicketsCsvAsync(It.IsAny<TicketQueryParameters>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(bytes);
+
+        var result = await _controller.Export("Test", "Open", "High", "priority");
+
+        var file = Assert.IsType<FileContentResult>(result);
+        Assert.Equal("text/csv; charset=utf-8", file.ContentType);
+        Assert.Equal("tickets-export.csv", file.FileDownloadName);
+        Assert.Equal(bytes, file.FileContents);
+    }
+
+    [Fact]
+    public async Task AddComment_RedirectsToDetails_WhenValid()
+    {
+        _mockService.Setup(s => s.AddCommentAsync(4, It.IsAny<CreateCommentRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new TicketEventResponse(10, 4, TicketEventTypes.Comment, "Checking logs", "Karthik", DateTime.UtcNow));
+
+        var result = await _controller.AddComment(4, new CreateCommentRequest { Actor = "Karthik", Message = "Checking logs" });
+
+        var redirect = Assert.IsType<RedirectToActionResult>(result);
+        Assert.Equal(nameof(HomeController.Details), redirect.ActionName);
+        Assert.Equal(4, redirect.RouteValues?["id"]);
+        Assert.NotNull(_controller.TempData["SuccessMessage"]);
     }
 
     [Fact]

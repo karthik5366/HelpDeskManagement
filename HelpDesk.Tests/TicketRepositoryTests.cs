@@ -155,7 +155,16 @@ public sealed class TicketRepositoryTests : IDisposable
 
         var summary = await _repository.GetSummaryAsync();
 
-        Assert.Equal(new TicketSummaryResponse(Total: 3, Open: 1, InProgress: 1, Closed: 1), summary);
+        Assert.Equal(
+            new TicketSummaryResponse(
+                Total: 3,
+                Open: 1,
+                InProgress: 1,
+                Closed: 1,
+                LowPriority: 1,
+                MediumPriority: 1,
+                HighPriority: 1),
+            summary);
     }
 
     public void Dispose()

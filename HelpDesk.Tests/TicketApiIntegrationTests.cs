@@ -23,18 +23,12 @@ public sealed class TicketApiFactory : WebApplicationFactory<ApiApp::Program>, I
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
-        builder.ConfigureAppConfiguration((_, config) =>
-        {
-            var settings = new Dictionary<string, string?>
-            {
-                ["Database:Provider"] = "Sqlite",
-                ["ConnectionStrings:DefaultConnection"] = $"Data Source={_dbPath}",
-                ["ApiAuth:ApiKey"] = _apiKey ?? string.Empty,
-                ["RateLimiting:PermitLimit"] = "500",
-                ["RateLimiting:WindowSeconds"] = "60"
-            };
-            config.AddInMemoryCollection(settings);
-        });
+        builder.UseSetting("Database:Provider", "Sqlite");
+        builder.UseSetting("ConnectionStrings:DefaultConnection", $"Data Source={_dbPath}");
+        builder.UseSetting("ApiAuth:ApiKey", _apiKey ?? string.Empty);
+        builder.UseSetting("SeedData:Enabled", "false");
+        builder.UseSetting("RateLimiting:PermitLimit", "500");
+        builder.UseSetting("RateLimiting:WindowSeconds", "60");
     }
 
     protected override void Dispose(bool disposing)
@@ -92,7 +86,7 @@ public class TicketApiIntegrationTests
 
         // Summary after create
         var summary1 = await client.GetFromJsonAsync<TicketSummaryResponse>("/api/Ticket/Summary");
-        Assert.Equal(new TicketSummaryResponse(1, 1, 0, 0), summary1);
+        Assert.Equal(new TicketSummaryResponse(1, 1, 0, 0, 0, 0, 1), summary1);
 
         // Update (204 NoContent) and verify CreatedDate remains immutable
         var updateRequest = new UpdateTicketRequest
@@ -116,7 +110,7 @@ public class TicketApiIntegrationTests
 
         // Summary after update
         var summary2 = await client.GetFromJsonAsync<TicketSummaryResponse>("/api/Ticket/Summary");
-        Assert.Equal(new TicketSummaryResponse(1, 0, 1, 0), summary2);
+        Assert.Equal(new TicketSummaryResponse(1, 0, 1, 0, 0, 1, 0), summary2);
 
         // Delete (204 NoContent) -> subsequent GET is 404
         using var deleteResponse = await client.DeleteAsync($"/api/Ticket/{created.Id}");

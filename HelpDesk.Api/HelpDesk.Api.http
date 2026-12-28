@@ -12,22 +12,47 @@ GET {{HelpDesk.Api_HostAddress}}/api/Ticket/All
 Accept: application/json
 # X-Api-Key: {{ApiKey}}
 
-### 2. Get dashboard summary counts
+### 2. Get dashboard summary counts (status + priority breakdown)
 GET {{HelpDesk.Api_HostAddress}}/api/Ticket/Summary
 Accept: application/json
 # X-Api-Key: {{ApiKey}}
 
-### 3. Get a ticket by id
+### 3. Search, filter, sort, and paginate tickets
+GET {{HelpDesk.Api_HostAddress}}/api/Ticket/Search?q=VPN&status=Open&priority=High&sort=priority&page=1&pageSize=10
+Accept: application/json
+# X-Api-Key: {{ApiKey}}
+
+### 4. Export filtered tickets as formula-safe CSV
+GET {{HelpDesk.Api_HostAddress}}/api/Ticket/Export?status=Open&sort=newest
+Accept: text/csv
+# X-Api-Key: {{ApiKey}}
+
+### 5. Get a ticket by id
 GET {{HelpDesk.Api_HostAddress}}/api/Ticket/{{TicketId}}
 Accept: application/json
 # X-Api-Key: {{ApiKey}}
 
-### 4. Get tickets by status (Open, In Progress, Closed)
+### 6. Get tickets by status (Open, In Progress, Closed)
 GET {{HelpDesk.Api_HostAddress}}/api/Ticket/Status/Open
 Accept: application/json
 # X-Api-Key: {{ApiKey}}
 
-### 5. Create a ticket (returns 201 Created with Location header; server assigns Status=Open and UTC CreatedDate)
+### 7. Get ticket audit trail & comments timeline
+GET {{HelpDesk.Api_HostAddress}}/api/Ticket/{{TicketId}}/Events
+Accept: application/json
+# X-Api-Key: {{ApiKey}}
+
+### 8. Add a comment to a ticket (returns 201 Created)
+POST {{HelpDesk.Api_HostAddress}}/api/Ticket/{{TicketId}}/Comments
+Content-Type: application/json
+# X-Api-Key: {{ApiKey}}
+
+{
+  "actor": "Karthik Polisetti",
+  "message": "Collected diagnostic logs and escalated to network team."
+}
+
+### 9. Create a ticket (returns 201 Created with Location header; server assigns Status=Open and UTC CreatedDate)
 POST {{HelpDesk.Api_HostAddress}}/api/Ticket
 Content-Type: application/json
 # X-Api-Key: {{ApiKey}}
@@ -39,7 +64,7 @@ Content-Type: application/json
   "raisedBy": "Karthik Polisetti"
 }
 
-### 6. Update a ticket (returns 204 No Content; CreatedDate is immutable server-side)
+### 10. Update a ticket (returns 204 No Content; emits audit events for changed fields)
 PUT {{HelpDesk.Api_HostAddress}}/api/Ticket/{{TicketId}}
 Content-Type: application/json
 # X-Api-Key: {{ApiKey}}
@@ -54,6 +79,6 @@ Content-Type: application/json
   "createdDate": "2026-12-28T10:00:00Z"
 }
 
-### 7. Delete a ticket (returns 204 No Content)
+### 11. Delete a ticket (returns 204 No Content; cascades to TicketEvents)
 DELETE {{HelpDesk.Api_HostAddress}}/api/Ticket/{{TicketId}}
 # X-Api-Key: {{ApiKey}}
