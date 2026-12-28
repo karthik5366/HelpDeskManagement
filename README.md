@@ -170,7 +170,7 @@ additive summary, search, export, audit trail, comment, and health endpoints:
 ## Security Posture
 
 - **CSV Formula Injection Neutralization (CWE-1236):** Values starting with `=`,
-  `+`, `-`, `@`, `\t`, or `\r` are prefixed with `'` and RFC-4180 quoted.
+  `+`, `-`, `@`, `\t`, `\r`, or `\n` (including after leading whitespace) are prefixed with `'` and RFC-4180 quoted.
 - **Strict CSP & Security Headers:** `X-Content-Type-Options: nosniff`,
   `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, and strict
   MVC `Content-Security-Policy` (`script-src 'self'; style-src 'self'`).

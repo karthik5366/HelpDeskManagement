@@ -100,8 +100,14 @@ public sealed class TicketRepository : ITicketRepository
         var filtered = BuildFilteredQuery(query);
 
         var totalCount = await filtered.CountAsync(cancellationToken);
+        var skip = (long)(page - 1) * pageSize;
+        if (skip >= totalCount)
+        {
+            return new PagedResponse<Ticket>([], page, pageSize, totalCount);
+        }
+
         var items = await filtered
-            .Skip((page - 1) * pageSize)
+            .Skip((int)skip)
             .Take(pageSize)
             .ToListAsync(cancellationToken);
 

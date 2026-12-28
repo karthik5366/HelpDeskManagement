@@ -135,6 +135,12 @@ public class HomeController : Controller
             var csvBytes = await _ticketService.ExportTicketsCsvAsync(query, cancellationToken);
             return File(csvBytes, "text/csv; charset=utf-8", "tickets-export.csv");
         }
+        catch (ApiRequestException ex) when (ex.StatusCode == HttpStatusCode.BadRequest)
+        {
+            _logger.LogWarning(ex, "Export request rejected due to invalid filters.");
+            TempData["ErrorMessage"] = "Invalid export filters. Please check your status or priority selection.";
+            return RedirectToAction(nameof(Index), new { q, status, priority, sort });
+        }
         catch (Exception ex) when (IsApiUnavailable(ex))
         {
             _logger.LogError(ex, "Failed to export tickets CSV from API.");

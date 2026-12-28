@@ -24,7 +24,7 @@ public sealed class TicketApiFactory : WebApplicationFactory<ApiApp::Program>, I
     {
         builder.UseEnvironment("Testing");
         builder.UseSetting("Database:Provider", "Sqlite");
-        builder.UseSetting("ConnectionStrings:DefaultConnection", $"Data Source={_dbPath}");
+        builder.UseSetting("ConnectionStrings:DefaultConnection", $"Data Source={_dbPath};Pooling=False");
         builder.UseSetting("ApiAuth:ApiKey", _apiKey ?? string.Empty);
         builder.UseSetting("SeedData:Enabled", "false");
         builder.UseSetting("RateLimiting:PermitLimit", "500");

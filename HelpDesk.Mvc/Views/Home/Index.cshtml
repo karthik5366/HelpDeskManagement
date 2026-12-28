@@ -142,7 +142,30 @@ else
                        asp-route-pageSize="@results.PageSize">Previous</a>
                 </li>
 
-                @for (var p = 1; p <= results.TotalPages; p++)
+                @{
+                    var windowStart = Math.Max(1, results.Page - 2);
+                    var windowEnd = Math.Min(results.TotalPages, results.Page + 2);
+                }
+
+                @if (windowStart > 1)
+                {
+                    <li class="page-item">
+                        <a class="page-link"
+                           asp-action="Index"
+                           asp-route-q="@query.Q"
+                           asp-route-status="@(currentStatus == "All" ? null : currentStatus)"
+                           asp-route-priority="@(currentPriority == "All" ? null : currentPriority)"
+                           asp-route-sort="@currentSort"
+                           asp-route-page="1"
+                           asp-route-pageSize="@results.PageSize">1</a>
+                    </li>
+                    @if (windowStart > 2)
+                    {
+                        <li class="page-item disabled"><span class="page-link">&hellip;</span></li>
+                    }
+                }
+
+                @for (var p = windowStart; p <= windowEnd; p++)
                 {
                     <li class="page-item @(p == results.Page ? "active" : "")">
                         <a class="page-link"
@@ -153,6 +176,24 @@ else
                            asp-route-sort="@currentSort"
                            asp-route-page="@p"
                            asp-route-pageSize="@results.PageSize">@p</a>
+                    </li>
+                }
+
+                @if (windowEnd < results.TotalPages)
+                {
+                    @if (windowEnd < results.TotalPages - 1)
+                    {
+                        <li class="page-item disabled"><span class="page-link">&hellip;</span></li>
+                    }
+                    <li class="page-item">
+                        <a class="page-link"
+                           asp-action="Index"
+                           asp-route-q="@query.Q"
+                           asp-route-status="@(currentStatus == "All" ? null : currentStatus)"
+                           asp-route-priority="@(currentPriority == "All" ? null : currentPriority)"
+                           asp-route-sort="@currentSort"
+                           asp-route-page="@results.TotalPages"
+                           asp-route-pageSize="@results.PageSize">@results.TotalPages</a>
                     </li>
                 }
 

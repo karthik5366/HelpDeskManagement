@@ -61,7 +61,13 @@ public static class TicketCsvExporter
         }
 
         var first = value[0];
-        if (first is '=' or '+' or '-' or '@' or '\t' or '\r')
+        if (first is '=' or '+' or '-' or '@' or '\t' or '\r' or '\n')
+        {
+            return "'" + value;
+        }
+
+        var trimmed = value.TrimStart();
+        if (trimmed.Length > 0 && trimmed[0] is '=' or '+' or '-' or '@')
         {
             return "'" + value;
         }

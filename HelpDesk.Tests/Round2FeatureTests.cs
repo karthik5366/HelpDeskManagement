@@ -140,6 +140,10 @@ public sealed class Round2FeatureTests : IDisposable
         var pageOutOfRange = await _repository.SearchTicketsAsync(new TicketQueryParameters { Page = 99, PageSize = 2 });
         Assert.Empty(pageOutOfRange.Items);
         Assert.Equal(3, pageOutOfRange.TotalCount);
+
+        var pageOverflow = await _repository.SearchTicketsAsync(new TicketQueryParameters { Page = int.MaxValue, PageSize = 100 });
+        Assert.Empty(pageOverflow.Items);
+        Assert.Equal(3, pageOverflow.TotalCount);
     }
 
     [Theory]
@@ -148,6 +152,8 @@ public sealed class Round2FeatureTests : IDisposable
     [InlineData("-2+3", "'-2+3")]
     [InlineData("@SUM(A1:A2)", "'@SUM(A1:A2)")]
     [InlineData("\t=1", "'\t=1")]
+    [InlineData("\n=SUM(1,2)", "\"'\n=SUM(1,2)\"")]
+    [InlineData(" =1+1", "' =1+1")]
     [InlineData("Normal, \"quoted\"", "\"Normal, \"\"quoted\"\"\"")]
     public void CsvExporter_NeutralizesFormulasAndQuotesRfc4180(string input, string expected)
     {
