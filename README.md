@@ -25,7 +25,7 @@ demos, containers, and CI tests.
     └──────────────────┘      │  /health, OpenAPI│      └──────────────────────┘
                               └──────────────────┘
 
-    HelpDesk.Tests  ──►  Contracts + Api + Mvc (79 xUnit unit, EF SQLite & WebApplicationFactory tests)
+    HelpDesk.Tests  ──►  Contracts + Api + Mvc (81 xUnit unit, EF SQLite & WebApplicationFactory tests)
 ```
 
 ### Data Model (ER Diagram)
@@ -73,7 +73,7 @@ erDiagram
   SQL-backed search/filter/sort/pagination table with empty states, ticket
   Activity Timeline + Add Comment form, formula-safe CSV export button,
   anti-forgery POST forms, `TempData` banners, and graceful API outage handling.
-- **HelpDesk.Tests** — 79 xUnit tests covering contracts, `TicketController`,
+- **HelpDesk.Tests** — 81 xUnit tests covering contracts, `TicketController`,
   real EF Core SQLite `TicketRepository` (including FK cascade delete, audit
   no-op skip, search/paging/sorting), `TicketCsvExporter` formula safety,
   `DemoDataSeeder` idempotency, `TicketService`, `HomeController`, and
@@ -189,7 +189,7 @@ dotnet test --no-build --configuration Release --collect:"XPlat Code Coverage"
 dotnet list package --vulnerable --include-transitive
 ```
 
-- **Tests:** 79 passed, 0 failed, 0 skipped (Release, `0 warnings`, `0 errors`).
+- **Tests:** 81 passed, 0 failed, 0 skipped (Release, `0 warnings`, `0 errors`).
 - **Formatting:** `dotnet format --verify-no-changes` exited `0`.
 - **Vulnerable packages:** 0 (direct + transitive across all 4 projects).
 - **Line coverage (Cobertura):** **49.28%** overall (999 / 2,027 lines) —
@@ -227,7 +227,7 @@ HelpDeskManagement.slnx
 ├── HelpDesk.Contracts/         Shared DTOs, constants, DataAnnotations validation
 ├── HelpDesk.Api/               Web API, EF Core migrations, DemoDataSeeder, CSV exporter, Dockerfile
 ├── HelpDesk.Mvc/               MVC UI, TicketService, CSP middleware, Razor views, Dockerfile
-├── HelpDesk.Tests/             79 xUnit unit, EF SQLite & WebApplicationFactory tests
+├── HelpDesk.Tests/             81 xUnit unit, EF SQLite & WebApplicationFactory tests
 ├── docs/rag-evaluation.md      RAG Q&A evaluation report
 └── .github/workflows/ci.yml    Format, vuln audit, build, test & coverage CI
 ```
