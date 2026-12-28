@@ -28,6 +28,9 @@ public class HomeController : Controller
             ViewBag.OpenTickets = summary.Open;
             ViewBag.InProgressTickets = summary.InProgress;
             ViewBag.ClosedTickets = summary.Closed;
+            ViewBag.LowPriorityTickets = summary.LowPriority;
+            ViewBag.MediumPriorityTickets = summary.MediumPriority;
+            ViewBag.HighPriorityTickets = summary.HighPriority;
             return View();
         }
         catch (Exception ex) when (IsApiUnavailable(ex))
@@ -37,6 +40,9 @@ public class HomeController : Controller
             ViewBag.OpenTickets = 0;
             ViewBag.InProgressTickets = 0;
             ViewBag.ClosedTickets = 0;
+            ViewBag.LowPriorityTickets = 0;
+            ViewBag.MediumPriorityTickets = 0;
+            ViewBag.HighPriorityTickets = 0;
             TempData["ErrorMessage"] = "The help desk API is currently unavailable. Please try again shortly.";
             return View();
         }

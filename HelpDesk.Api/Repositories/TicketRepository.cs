@@ -46,13 +46,16 @@ public sealed class TicketRepository : ITicketRepository
     {
         var counts = await _context.Tickets
             .AsNoTracking()
-            .GroupBy(t => t.Status)
-            .Select(g => new { Status = g.Key, Count = g.Count() })
+            .GroupBy(t => new { t.Status, t.Priority })
+            .Select(g => new { g.Key.Status, g.Key.Priority, Count = g.Count() })
             .ToListAsync(cancellationToken);
 
         var open = 0;
         var inProgress = 0;
         var closed = 0;
+        var lowPriority = 0;
+        var mediumPriority = 0;
+        var highPriority = 0;
         var total = 0;
 
         foreach (var entry in counts)
@@ -61,18 +64,31 @@ public sealed class TicketRepository : ITicketRepository
             switch (entry.Status)
             {
                 case TicketConstants.StatusOpen:
-                    open = entry.Count;
+                    open += entry.Count;
                     break;
                 case TicketConstants.StatusInProgress:
-                    inProgress = entry.Count;
+                    inProgress += entry.Count;
                     break;
                 case TicketConstants.StatusClosed:
-                    closed = entry.Count;
+                    closed += entry.Count;
+                    break;
+            }
+
+            switch (entry.Priority)
+            {
+                case TicketConstants.PriorityLow:
+                    lowPriority += entry.Count;
+                    break;
+                case TicketConstants.PriorityMedium:
+                    mediumPriority += entry.Count;
+                    break;
+                case TicketConstants.PriorityHigh:
+                    highPriority += entry.Count;
                     break;
             }
         }
 
-        return new TicketSummaryResponse(total, open, inProgress, closed);
+        return new TicketSummaryResponse(total, open, inProgress, closed, lowPriority, mediumPriority, highPriority);
     }
 
     public async Task<PagedResponse<Ticket>> SearchTicketsAsync(

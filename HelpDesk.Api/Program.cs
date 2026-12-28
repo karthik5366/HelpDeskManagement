@@ -89,6 +89,19 @@ if (string.Equals(databaseProvider, "Sqlite", StringComparison.OrdinalIgnoreCase
     db.Database.EnsureCreated();
 }
 
+// Optional idempotent demo data seeding (disabled by default; enable via SeedData:Enabled=true).
+if (app.Configuration.GetValue("SeedData:Enabled", false))
+{
+    using var scope = app.Services.CreateScope();
+    var db = scope.ServiceProvider.GetRequiredService<HelpDeskContext>();
+    var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("DemoDataSeeder");
+    var seeded = await DemoDataSeeder.SeedIfEmptyAsync(db);
+    if (seeded > 0)
+    {
+        logger.LogInformation("Seeded {Count} demo help desk tickets.", seeded);
+    }
+}
+
 app.UseExceptionHandler();
 
 if (app.Environment.IsDevelopment())
