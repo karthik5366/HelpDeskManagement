@@ -7,13 +7,21 @@
 	</PropertyGroup>
 
 	<ItemGroup>
+		<PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.10" />
+		<PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.10" />
 		<PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.10" />
 		<PackageReference Include="Microsoft.EntityFrameworkCore.Tools" Version="10.0.10">
 			<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
 			<PrivateAssets>all</PrivateAssets>
 		</PackageReference>
-		<!-- Pins the transitive dependency (via Microsoft.Identity.Client.Extensions.Msal) to a patched version. -->
+		<!-- Pins transitive dependencies to patched versions. -->
+		<PackageReference Include="Microsoft.OpenApi" Version="2.13.1" />
+		<PackageReference Include="SQLitePCLRaw.lib.e_sqlite3" Version="2.1.14" />
 		<PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.16" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\HelpDesk.Contracts\HelpDesk.Contracts.csproj" />
 	</ItemGroup>
 
 </Project>
