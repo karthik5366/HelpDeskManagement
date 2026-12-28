@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
   <ItemGroup>
-    <ProjectReference Include="..\HelpDesk.Api\HelpDesk.Api.csproj" />
+    <ProjectReference Include="..\HelpDesk.Contracts\HelpDesk.Contracts.csproj" />
   </ItemGroup>
 
   <PropertyGroup>

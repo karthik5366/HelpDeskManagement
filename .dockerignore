@@ -1,0 +1,13 @@
+**/.git
+**/.github
+**/.vs
+**/bin
+**/obj
+**/TestResults
+**/*.db
+**/*.db-shm
+**/*.db-wal
+**/*.user
+README.md
+LICENSE
+docs/

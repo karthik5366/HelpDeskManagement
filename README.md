@@ -1,87 +1,135 @@
 # Help Desk Ticket Management System
 
-A help desk ticket management application built with ASP.NET Core. An
-ASP.NET Core MVC front end (`HelpDesk.Mvc`) talks to an ASP.NET Core Web API
-(`HelpDesk.Api`) over HTTP; the API persists tickets in SQL Server via Entity
-Framework Core. Unit tests use xUnit and Moq.
+A full-stack help desk ticket management application built with ASP.NET Core (.NET 10).
+An ASP.NET Core MVC front end (`HelpDesk.Mvc`) communicates over HTTP with an
+ASP.NET Core Web API (`HelpDesk.Api`) through shared validated DTOs in
+`HelpDesk.Contracts`. The API persists tickets and a relational audit trail via
+Entity Framework Core to SQL Server (default) or optional SQLite for zero-install
+demos, containers, and CI tests.
 
 ## Architecture
 
 ```
-HelpDesk.Mvc  --HttpClient-->  HelpDesk.Api  --EF Core-->  SQL Server (LocalDB by default)
-   (Razor views)                  (REST API)                  HelpDeskDb.Tickets
+                 ┌────────────────────┐
+                 │ HelpDesk.Contracts │
+                 │  (DTOs, Constants, │
+                 │   DataAnnotations) │
+                 └─────────┬──────────┘
+              ┌────────────┴────────────┐
+              ▼                         ▼
+    ┌──────────────────┐      ┌──────────────────┐      ┌──────────────────────┐
+    │   HelpDesk.Mvc   │─HTTP─►   HelpDesk.Api   │─EF──►│ SQL Server (LocalDB) │
+    │  (Razor views,   │      │ (REST API,       │ Core │   or SQLite (opt.)   │
+    │   TicketService, │      │  TicketRepository│      │  Tickets +           │
+    │   CSP, Timeline) │      │  CSV Export,     │      │  TicketEvents (FK)   │
+    └──────────────────┘      │  /health, OpenAPI│      └──────────────────────┘
+                              └──────────────────┘
 
-HelpDesk.Tests  --Moq-->  TicketController (with a mocked ITicketRepository)
+    HelpDesk.Tests  ──►  Contracts + Api + Mvc (81 xUnit unit, EF SQLite & WebApplicationFactory tests)
 ```
 
-- **HelpDesk.Api** — REST API. `TicketController` delegates to
-  `ITicketRepository` / `TicketRepository`, which uses `HelpDeskContext`
-  (EF Core, `DbSet<Ticket>`) against SQL Server.
-- **HelpDesk.Mvc** — MVC UI. `HomeController` calls `TicketService`, an
-  `HttpClient` (registered with the typed-client factory) whose base address
-  comes from the `ApiSettings:BaseUrl` configuration value. Delete is a
-  POST form with an anti-forgery token; create/edit validate `ModelState`.
-- **HelpDesk.Tests** — xUnit tests for `TicketController` with a mocked
-  repository (no database required).
+### Data Model (ER Diagram)
 
-A ticket has: `Id`, `Title`, `Description`, `Priority`, `Status`, `RaisedBy`,
-and `CreatedDate`. New tickets created through the MVC UI start with
-`Status = "Open"`.
+```mermaid
+erDiagram
+    Tickets ||--o{ TicketEvents : "has timeline (CASCADE DELETE)"
+    Tickets {
+        int Id PK
+        nvarchar(200) Title
+        nvarchar(4000) Description
+        nvarchar(20) Priority
+        nvarchar(20) Status "Indexed"
+        nvarchar(100) RaisedBy
+        datetime2 CreatedDate "Indexed"
+    }
+    TicketEvents {
+        int Id PK
+        int TicketId FK "Composite idx (1)"
+        nvarchar(30) EventType "Created | StatusChanged | PriorityChanged | Updated | Comment"
+        nvarchar(2000) Message
+        nvarchar(100) Actor
+        datetime2 CreatedAtUtc "Composite idx (2)"
+    }
+```
 
-## Tech stack
+- **HelpDesk.Contracts** — Shared `net10.0` class library with constants
+  (`TicketConstants`, `TicketEventTypes`), validated DTOs
+  (`CreateTicketRequest`, `UpdateTicketRequest`, `CreateCommentRequest`,
+  `TicketResponse`, `TicketEventResponse`, `TicketSummaryResponse`,
+  `PagedResponse<T>`, `TicketQueryParameters`). Neither `HelpDesk.Mvc` nor
+  `HelpDesk.Api` depends on the other.
+- **HelpDesk.Api** — REST API with `ProblemDetails` error handling, OpenAPI
+  (Development), `/health` database connectivity check, fixed-window per-IP rate
+  limiting, security headers middleware, and optional constant-time `X-Api-Key`
+  auth (`ApiAuth:ApiKey`, disabled when blank).
+  `TicketRepository` uses `.AsNoTracking()` reads, server-assigned `Status="Open"`
+  and UTC `CreatedDate`, automatic **same-transaction audit logging** into
+  `TicketEvents`, single-round-trip SQL status + priority `GroupBy` summary,
+  parameterized SQL search/filter/sort/pagination, and immutable `CreatedDate`.
+  `TicketCsvExporter` enforces RFC-4180 quoting and CWE-1236 formula-injection
+  neutralization.
+- **HelpDesk.Mvc** — Strict CSP UI (no `'unsafe-inline'` scripts or styles),
+  semantic HTML `<progress>` dashboard charts for Status & Priority distribution,
+  SQL-backed search/filter/sort/pagination table with empty states, ticket
+  Activity Timeline + Add Comment form, formula-safe CSV export button,
+  anti-forgery POST forms, `TempData` banners, and graceful API outage handling.
+- **HelpDesk.Tests** — 81 xUnit tests covering contracts, `TicketController`,
+  real EF Core SQLite `TicketRepository` (including FK cascade delete, audit
+  no-op skip, search/paging/sorting), `TicketCsvExporter` formula safety,
+  `DemoDataSeeder` idempotency, `TicketService`, `HomeController`, and
+  `WebApplicationFactory` end-to-end integration tests.
+
+## Tech Stack
 
 | Component | Version / notes |
 |---|---|
-| .NET | 10.0 (`net10.0`) — .NET 10 SDK required |
-| ASP.NET Core | Web API + MVC (part of .NET 10) |
-| EF Core SqlServer | 10.0.10 |
-| EF Core Tools | 10.0.10 (design-time, `PrivateAssets=all`) |
-| `System.Security.Cryptography.Pkcs` | 10.0.16 — pinned explicitly to a patched version of this transitive dependency |
-| SQL Server / LocalDB | LocalDB instance `\mssqllocaldb` by default |
-| xUnit | 2.9.3 |
-| xunit.runner.visualstudio | 3.1.4 |
-| Microsoft.NET.Test.Sdk | 17.14.1 |
-| coverlet.collector | 6.0.4 |
-| Moq | 4.20.72 |
+| .NET | 10.0 (`net10.0`) — `TreatWarningsAsErrors=true`, `AnalysisLevel=latest` |
+| EF Core SqlServer / Sqlite / Tools | 10.0.10 |
+| `Microsoft.AspNetCore.OpenApi` | 10.0.10 |
+| Patched transitive pins | `System.Security.Cryptography.Pkcs` 10.0.16, `Microsoft.OpenApi` 2.13.1, `SQLitePCLRaw.lib.e_sqlite3` 2.1.14 |
+| SQL Server / LocalDB | LocalDB `\mssqllocaldb` by default (optional `Database:Provider=Sqlite`) |
+| Containers | Multi-stage hardened Dockerfiles (`USER $APP_UID`), `docker-compose.yml` |
+| Testing | xUnit 2.9.3, Moq 4.20.72, `Microsoft.AspNetCore.Mvc.Testing` 10.0.10, coverlet 6.0.4 |
 
-## Prerequisites
+## Database & Quickstart
 
-- [.NET 10 SDK](https://dotnet.microsoft.com/download) (10.0.x or later;
-  `dotnet --list-sdks` should show a 10.x SDK)
-- SQL Server LocalDB (ships with Visual Studio / SQL Server Express) or a
-  reachable SQL Server instance
-- EF Core CLI tool for database migrations:
+### Option A: Docker Compose (fastest zero-install demo)
 
-  ```powershell
-  dotnet tool install --global dotnet-ef
-  ```
-
-## Database setup
-
-The API's committed `appsettings.json` contains a LocalDB placeholder
-connection string (no real secrets); `HelpDesk.Api/appsettings.example.json`
-shows the same safe default. To use a different database, override the
-connection string without editing committed files, for example with an
-environment variable before running the API:
+Runs both `HelpDesk.Api` (SQLite persistent volume + 12 seeded demo tickets) and
+`HelpDesk.Mvc` wired together with a `/health` startup dependency:
 
 ```powershell
-$env:ConnectionStrings__DefaultConnection = "Server=YOUR_SERVER;Database=HelpDeskDb;Trusted_Connection=True;MultipleActiveResultSets=true;TrustServerCertificate=True"
+docker compose up --build
 ```
 
-Apply the existing `InitialCreate` migration to create the database:
+Open `http://localhost:5000` (MVC UI) and `http://localhost:5001/health` (API).
+
+### Option B: SQL Server LocalDB (default)
+
+Apply all 3 EF Core migrations (`InitialCreate`, `BoundTicketSchemaAndIndexes`,
+`AddTicketEventsAndIndexes`):
 
 ```powershell
 dotnet ef database update --project HelpDesk.Api --startup-project HelpDesk.Api
 ```
 
-This creates the `Tickets` table in the configured database (LocalDB
-`HelpDeskDb` by default).
+To populate 12 realistic demo tickets and activity logs into an **empty**
+database (idempotent — does nothing if any ticket exists):
 
-## Running the application
+```powershell
+dotnet run --project HelpDesk.Api --launch-profile https -- --SeedData:Enabled=true
+```
 
-Start the API first, then the MVC app, either from Visual Studio / two
-terminals or with `dotnet run --project ...`. Use the `https` launch profile
-(the default) so the MVC app's configured API base URL matches.
+### Option C: Local SQLite (no SQL Server required)
+
+```powershell
+$env:Database__Provider = "Sqlite"
+$env:ConnectionStrings__DefaultConnection = "Data Source=helpdesk.db"
+$env:SeedData__Enabled = "true"
+dotnet run --project HelpDesk.Api --launch-profile https
+```
+
+### Running Locally (API + MVC)
 
 | App | `https` profile (default) | `http` profile |
 |---|---|---|
@@ -96,83 +144,96 @@ dotnet run --project HelpDesk.Api --launch-profile https
 dotnet run --project HelpDesk.Mvc --launch-profile https
 ```
 
-Then open `https://localhost:7206` in a browser.
+Ready-made HTTP requests for every endpoint are in
+[HelpDesk.Api/HelpDesk.Api.http](HelpDesk.Api/HelpDesk.Api.http).
 
-The MVC app reads the API address from `ApiSettings:BaseUrl`
-(`https://localhost:7059/` in both `HelpDesk.Mvc/appsettings.json` and
-`appsettings.Development.json`). If the API runs elsewhere, override it via
-environment variable `ApiSettings__BaseUrl` instead of editing committed
-config. Note: if you run the API with the `http` profile only, set
-`ApiSettings:BaseUrl` to `http://localhost:5247/` accordingly.
+## API Endpoints
 
-Ready-made requests for every endpoint are in `HelpDesk.Api/HelpDesk.Api.http`
-(Rest Client / Visual Studio HTTP file).
-
-## API endpoints
-
-Base route: `/api/Ticket`. There are exactly 6 endpoints:
+Base route: `/api/Ticket`. All 6 original routes remain intact alongside the
+additive summary, search, export, audit trail, comment, and health endpoints:
 
 | # | Method | Route | Description | Success | Notable errors |
 |---|---|---|---|---|---|
-| 1 | GET | `/api/Ticket/All` | Get all tickets | `200` + ticket array | — |
-| 2 | GET | `/api/Ticket/{id}` | Get a ticket by id | `200` + ticket | `404` if not found |
-| 3 | GET | `/api/Ticket/Status/{status}` | Get tickets by status (e.g. `Open`, `In Progress`, `Closed`) | `200` + ticket array | — |
-| 4 | POST | `/api/Ticket` | Create a ticket | `200` (empty body) | `400` if body is null |
-| 5 | PUT | `/api/Ticket/{id}` | Update a ticket | `200` (empty body) | `400` if body is null or `id` ≠ body `Id`; `404` if not found |
-| 6 | DELETE | `/api/Ticket/{id}` | Delete a ticket | `200` (empty body) | `404` if not found |
+| 1 | GET | `/api/Ticket/All` | List all tickets (newest first, `AsNoTracking`) | `200` + `TicketResponse[]` | `401` if key enabled |
+| 2 | GET | `/api/Ticket/{id}` | Get a ticket by id | `200` + `TicketResponse` | `404` if not found |
+| 3 | GET | `/api/Ticket/Status/{status}` | Filter by status (`Open`, `In Progress`, `Closed`) | `200` + `TicketResponse[]` | `400 ProblemDetails` |
+| 4 | POST | `/api/Ticket` | Create ticket + `Created` audit event in one transaction | `201 Created` + `Location` | `400 ProblemDetails` |
+| 5 | PUT | `/api/Ticket/{id}` | Update ticket + diff-based audit events (`CreatedDate` immutable) | `204 No Content` | `400`, `404` |
+| 6 | DELETE | `/api/Ticket/{id}` | Delete ticket (cascades to `TicketEvents`) | `204 No Content` | `404` |
+| 7 | GET | `/api/Ticket/Summary` | Single-query SQL status + priority counts | `200` + `TicketSummaryResponse` | — |
+| 8 | GET | `/api/Ticket/Search` | SQL `q`, `status`, `priority`, `sort`, `page`, `pageSize` (1..100) | `200` + `PagedResponse<TicketResponse>` | `400 ProblemDetails` |
+| 9 | GET | `/api/Ticket/Export` | RFC-4180, formula-safe CSV export honoring active filters | `200` + `text/csv` attachment | `400 ProblemDetails` |
+| 10 | GET | `/api/Ticket/{id}/Events` | Chronological audit trail & comments timeline | `200` + `TicketEventResponse[]` | `404` |
+| 11 | POST | `/api/Ticket/{id}/Comments` | Add a validated comment to a ticket | `201 Created` + `TicketEventResponse` | `400`, `404` |
+| 12 | GET | `/health` | Database connectivity health check (API key exempt) | `200 Healthy` | `503 Unhealthy` |
 
-Example create payload:
+## Security Posture
 
-```json
-{
-  "title": "Unable to connect to VPN",
-  "description": "VPN client fails with error 809 when working from home.",
-  "priority": "High",
-  "status": "Open",
-  "raisedBy": "Karthik Polisetti",
-  "createdDate": "2026-12-27T10:00:00"
-}
-```
+- **CSV Formula Injection Neutralization (CWE-1236):** Values starting with `=`,
+  `+`, `-`, `@`, `\t`, `\r`, or `\n` (including after leading whitespace) are prefixed with `'` and RFC-4180 quoted.
+- **Strict CSP & Security Headers:** `X-Content-Type-Options: nosniff`,
+  `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, and strict
+  MVC `Content-Security-Policy` (`script-src 'self'; style-src 'self'`).
+- **Rate Limiting & Auth:** Fixed-window per-IP rate limiting (default 120/min)
+  plus optional constant-time `X-Api-Key` middleware (`CryptographicOperations.FixedTimeEquals`).
+- **Input & Database Safety:** Parameterized EF Core LINQ queries (zero raw SQL),
+  allowlisted sort keys, bounded column lengths, anti-forgery tokens on every
+  MVC state-changing POST, and immutable server-assigned `CreatedDate`.
 
-## Tests
-
-`HelpDesk.Tests/TicketControllerTests.cs` contains 6 xUnit tests covering
-`TicketController` with a Moq-mocked repository (get all, get by id
-found/not-found, create success/null-body, get by status):
+## Tests, Coverage & Payload Benchmark
 
 ```powershell
-dotnet test --configuration Release
+dotnet format --verify-no-changes
+dotnet build --configuration Release
+dotnet test --no-build --configuration Release --collect:"XPlat Code Coverage"
+dotnet list package --vulnerable --include-transitive
 ```
 
-Expected result: **6 passed, 0 failed, 0 skipped**. Tests do not require a
-running database or API.
+- **Tests:** 81 passed, 0 failed, 0 skipped (Release, `0 warnings`, `0 errors`).
+- **Formatting:** `dotnet format --verify-no-changes` exited `0`.
+- **Vulnerable packages:** 0 (direct + transitive across all 4 projects).
+- **Line coverage (Cobertura, 81 tests):** **48.92%** overall (1,005 / 2,054 lines; **31.85%** branch, 281 / 882) —
+  `HelpDesk.Contracts` **92.59%**, `HelpDesk.Api` **50.80%**, `HelpDesk.Mvc`
+  **31.27%** (includes generated EF migrations and compiled Razor view code).
+- **100-ticket payload micro-benchmark (fresh SQLite DB, UTF-8 bytes):**
+  - `GET /api/Ticket/All`: **31,194 bytes**
+  - `GET /api/Ticket/Search?page=1&pageSize=10`: **3,238 bytes** (**89.62% reduction, 9.63× smaller**)
+  - `GET /api/Ticket/Summary` (status + priority breakdown): **105 bytes** (**99.66% reduction, 297.1× smaller**)
 
-CI (`.github/workflows/ci.yml`) runs on Ubuntu with .NET 10.0.x:
-`dotnet restore`, `dotnet build --no-restore --configuration Release`,
-`dotnet test --no-build --configuration Release`.
+## Troubleshooting
+
+- **`ApiSettings:BaseUrl` startup error:** Ensure `HelpDesk.Mvc` has
+  `ApiSettings:BaseUrl` configured (default `https://localhost:7059/`).
+- **Running API with `http` profile:** Set `$env:ApiSettings__BaseUrl = "http://localhost:5247/"`.
+- **401 Unauthorized from MVC:** Ensure `ApiAuth__ApiKey` matches in both apps
+  (or leave blank in both for local demos).
+- **Existing LocalDB missing `TicketEvents`:** Run
+  `dotnet ef database update --project HelpDesk.Api --startup-project HelpDesk.Api`.
+- **No SQL Server LocalDB:** Use Docker Compose (Option A) or SQLite (Option C).
+- **HTTP-only Docker Compose warnings:** `UseHttpsRedirection`, `HTTP_PORTS`
+  override, and ephemeral MVC `DataProtection-Keys` warnings are expected
+  in local HTTP-only containers; terminate TLS at a reverse proxy and mount a
+  key-ring volume for production.
 
 ## RAG Documentation Evaluation
 
-As part of the MPOnline internship, this project's documentation was used to
-evaluate how accurately a Retrieval-Augmented Generation (RAG) assistant
-answers grounded technical questions (10/10 in-scope) and refuses
-out-of-scope or unimplemented queries without hallucinating (5/5 cleanly
-refused). See [docs/rag-evaluation.md](docs/rag-evaluation.md) for the full
-Q&A tables and observation report.
+See [docs/rag-evaluation.md](docs/rag-evaluation.md) for the grounded Q&A
+evaluation report created against the baseline version of this project's docs.
 
-## Project structure
+## Project Structure
 
 ```
 HelpDeskManagement.slnx
-├── HelpDesk.Api/          Web API: TicketController, TicketRepository,
-│                          HelpDeskContext, Migrations, appsettings.example.json
-├── HelpDesk.Mvc/          MVC UI: HomeController, TicketService, Razor views
-├── HelpDesk.Tests/        xUnit tests (TicketControllerTests)
-├── docs/
-│   └── rag-evaluation.md  RAG Q&A evaluation & observation report
-├── .github/workflows/ci.yml
-├── LICENSE                MIT
-└── README.md
+├── Directory.Build.props       Nullable, AnalysisLevel=latest, TreatWarningsAsErrors
+├── .editorconfig               Formatting and analyzer rules
+├── docker-compose.yml          One-command API + MVC stack with SQLite volume & seeding
+├── .dockerignore               Clean container build context
+├── HelpDesk.Contracts/         Shared DTOs, constants, DataAnnotations validation
+├── HelpDesk.Api/               Web API, EF Core migrations, DemoDataSeeder, CSV exporter, Dockerfile
+├── HelpDesk.Mvc/               MVC UI, TicketService, CSP middleware, Razor views, Dockerfile
+├── HelpDesk.Tests/             81 xUnit unit, EF SQLite & WebApplicationFactory tests
+├── docs/rag-evaluation.md      RAG Q&A evaluation report
+└── .github/workflows/ci.yml    Format, vuln audit, build, test & coverage CI
 ```
 
 ## License

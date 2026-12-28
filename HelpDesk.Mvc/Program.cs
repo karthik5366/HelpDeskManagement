@@ -1,3 +1,5 @@
+using HelpDesk.Contracts;
+using HelpDesk.Mvc.Middleware;
 using HelpDesk.Mvc.Services;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -11,12 +13,20 @@ if (string.IsNullOrWhiteSpace(apiBaseUrl) || !Uri.TryCreate(apiBaseUrl, UriKind.
 {
     throw new InvalidOperationException(
         "Configuration value 'ApiSettings:BaseUrl' is missing or is not a valid absolute URL. " +
-        "Set it in appsettings.json / appsettings.Development.json or via the ApiSettings__BaseUrl environment variable.");
+        "Set it in appsettings.json or via the ApiSettings__BaseUrl environment variable.");
 }
 
-builder.Services.AddHttpClient<TicketService>(client =>
+var apiKey = builder.Configuration["ApiAuth:ApiKey"];
+
+builder.Services.AddHttpClient<ITicketService, TicketService>(client =>
 {
     client.BaseAddress = apiBaseUri;
+    client.Timeout = TimeSpan.FromSeconds(10);
+
+    if (!string.IsNullOrWhiteSpace(apiKey))
+    {
+        client.DefaultRequestHeaders.TryAddWithoutValidation(TicketConstants.ApiKeyHeaderName, apiKey);
+    }
 });
 
 var app = builder.Build();
@@ -28,11 +38,11 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 
+app.UseMiddleware<SecurityHeadersMiddleware>();
 app.UseHttpsRedirection();
 app.UseStaticFiles();
 
 app.UseRouting();
-
 app.UseAuthorization();
 
 app.MapControllerRoute(

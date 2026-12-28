@@ -1,4 +1,4 @@
-﻿@model HelpDesk.Api.Models.Ticket
+﻿@model HelpDesk.Contracts.CreateTicketRequest
 
 @{
     ViewData["Title"] = "Raise New Ticket";
@@ -8,34 +8,41 @@
 <hr />
 
 <form asp-action="Create" method="post" class="col-md-6">
+    <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
     <div class="mb-3">
         <label asp-for="Title" class="form-label"></label>
-        <input asp-for="Title" class="form-control" required />
+        <input asp-for="Title" class="form-control" maxlength="@HelpDesk.Contracts.TicketConstants.TitleMaxLength" />
+        <span asp-validation-for="Title" class="text-danger"></span>
     </div>
 
     <div class="mb-3">
         <label asp-for="Description" class="form-label"></label>
-        <textarea asp-for="Description" class="form-control" rows="3" required></textarea>
+        <textarea asp-for="Description" class="form-control" rows="3" maxlength="@HelpDesk.Contracts.TicketConstants.DescriptionMaxLength"></textarea>
+        <span asp-validation-for="Description" class="text-danger"></span>
     </div>
 
     <div class="mb-3">
         <label asp-for="Priority" class="form-label"></label>
-        <select asp-for="Priority" class="form-select" required>
+        <select asp-for="Priority" class="form-select">
             <option value="">-- Select Priority --</option>
             <option value="Low">Low</option>
             <option value="Medium">Medium</option>
             <option value="High">High</option>
         </select>
+        <span asp-validation-for="Priority" class="text-danger"></span>
     </div>
 
     <div class="mb-3">
         <label asp-for="RaisedBy" class="form-label"></label>
-        <input asp-for="RaisedBy" class="form-control" required />
+        <input asp-for="RaisedBy" class="form-control" maxlength="@HelpDesk.Contracts.TicketConstants.RaisedByMaxLength" />
+        <span asp-validation-for="RaisedBy" class="text-danger"></span>
     </div>
-
-    <!-- Status is hardcoded to Open per requirements -->
-    <input type="hidden" asp-for="Status" value="Open" />
 
     <button type="submit" class="btn btn-success">Submit Ticket</button>
     <a asp-action="Index" class="btn btn-secondary">Cancel</a>
 </form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}
