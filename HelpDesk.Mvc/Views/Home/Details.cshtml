@@ -1,4 +1,4 @@
-﻿@model HelpDesk.Api.Models.Ticket
+﻿@model HelpDesk.Contracts.TicketResponse
 
 @{
     ViewData["Title"] = "Ticket Details";
@@ -26,14 +26,14 @@
     <dt class="col-sm-3">Raised By</dt>
     <dd class="col-sm-9">@Model.RaisedBy</dd>
 
-    <dt class="col-sm-3">Created Date</dt>
-    <dd class="col-sm-9">@Model.CreatedDate</dd>
+    <dt class="col-sm-3">Created (UTC)</dt>
+    <dd class="col-sm-9">@Model.CreatedDate.ToUniversalTime().ToString("yyyy-MM-dd HH:mm:ss 'UTC'")</dd>
 </dl>
 
-<div>
+<div class="d-flex gap-2">
     <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-warning">Edit</a>
     <a asp-action="Index" class="btn btn-secondary">Back to List</a>
-    <form asp-action="Delete" asp-route-id="@Model.Id" method="post" asp-antiforgery="true" class="d-inline" onsubmit="return confirm('Are you sure you want to delete this ticket?');">
+    <form asp-action="Delete" asp-route-id="@Model.Id" method="post" asp-antiforgery="true" class="d-inline" data-confirm="Are you sure you want to delete this ticket?">
         <button type="submit" class="btn btn-danger">Delete</button>
     </form>
 </div>

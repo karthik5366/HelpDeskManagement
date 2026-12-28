@@ -1,7 +1,8 @@
-﻿@model IEnumerable<HelpDesk.Api.Models.Ticket>
+﻿@model IEnumerable<HelpDesk.Contracts.TicketResponse>
 
 @{
     ViewData["Title"] = "All Tickets";
+    var currentFilter = ViewBag.CurrentFilter as string ?? "All";
 }
 
 <h2>Tickets List</h2>
@@ -10,48 +11,61 @@
 <div class="d-flex justify-content-between align-items-center mb-3">
     <a asp-action="Create" class="btn btn-primary">Raise New Ticket</a>
 
-    <!-- Filter Dropdown -->
     <form asp-action="Index" method="get" class="d-flex align-items-center gap-2">
-        <label class="fw-bold me-2">Filter by Status:</label>
-        <select name="statusFilter" class="form-select w-auto" onchange="this.form.submit()">
-            <option value="All" selected="@(ViewBag.CurrentFilter == "All" || string.IsNullOrEmpty(ViewBag.CurrentFilter))">All</option>
-            <option value="Open" selected="@(ViewBag.CurrentFilter == "Open")">Open</option>
-            <option value="In Progress" selected="@(ViewBag.CurrentFilter == "In Progress")">In Progress</option>
-            <option value="Closed" selected="@(ViewBag.CurrentFilter == "Closed")">Closed</option>
+        <label for="statusFilter" class="fw-bold me-1">Filter by Status:</label>
+        <select id="statusFilter" name="statusFilter" class="form-select w-auto" data-auto-submit="true">
+            <option value="All" selected="@(currentFilter == "All")">All</option>
+            <option value="Open" selected="@(currentFilter == "Open")">Open</option>
+            <option value="In Progress" selected="@(currentFilter == "In Progress")">In Progress</option>
+            <option value="Closed" selected="@(currentFilter == "Closed")">Closed</option>
         </select>
+        <noscript>
+            <button type="submit" class="btn btn-outline-secondary btn-sm">Apply</button>
+        </noscript>
     </form>
 </div>
 
-<table class="table table-striped table-bordered mt-3">
-    <thead class="table-dark">
-        <tr>
-            <th>Id</th>
-            <th>Title</th>
-            <th>Priority</th>
-            <th>Status</th>
-            <th>Raised By</th>
-            <th>Created Date</th>
-            <th>Actions</th>
-        </tr>
-    </thead>
-    <tbody>
-        @foreach (var item in Model)
-        {
-            <tr>
-                <td>@item.Id</td>
-                <td>@item.Title</td>
-                <td>@item.Priority</td>
-                <td>@item.Status</td>
-                <td>@item.RaisedBy</td>
-                <td>@item.CreatedDate.ToString("yyyy-MM-dd")</td>
-                <td>
-                    <a asp-action="Details" asp-route-id="@item.Id" class="btn btn-info btn-sm">Details</a>
-                    <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-warning btn-sm">Edit</a>
-                    <form asp-action="Delete" asp-route-id="@item.Id" method="post" asp-antiforgery="true" class="d-inline" onsubmit="return confirm('Are you sure you want to delete this ticket?');">
-                        <button type="submit" class="btn btn-danger btn-sm">Delete</button>
-                    </form>
-                </td>
-            </tr>
-        }
-    </tbody>
-</table>
+@if (!Model.Any())
+{
+    <div class="alert alert-info" role="status">
+        No tickets match the current filter. <a asp-action="Create" class="alert-link">Raise a new ticket</a> to get started.
+    </div>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-striped table-bordered mt-2 align-middle">
+            <thead class="table-dark">
+                <tr>
+                    <th>Id</th>
+                    <th>Title</th>
+                    <th>Priority</th>
+                    <th>Status</th>
+                    <th>Raised By</th>
+                    <th>Created (UTC)</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in Model)
+                {
+                    <tr>
+                        <td>@item.Id</td>
+                        <td>@item.Title</td>
+                        <td>@item.Priority</td>
+                        <td>@item.Status</td>
+                        <td>@item.RaisedBy</td>
+                        <td>@item.CreatedDate.ToUniversalTime().ToString("yyyy-MM-dd HH:mm 'UTC'")</td>
+                        <td>
+                            <a asp-action="Details" asp-route-id="@item.Id" class="btn btn-info btn-sm">Details</a>
+                            <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-warning btn-sm">Edit</a>
+                            <form asp-action="Delete" asp-route-id="@item.Id" method="post" asp-antiforgery="true" class="d-inline" data-confirm="Are you sure you want to delete this ticket?">
+                                <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
