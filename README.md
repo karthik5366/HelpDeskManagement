@@ -192,9 +192,9 @@ dotnet list package --vulnerable --include-transitive
 - **Tests:** 81 passed, 0 failed, 0 skipped (Release, `0 warnings`, `0 errors`).
 - **Formatting:** `dotnet format --verify-no-changes` exited `0`.
 - **Vulnerable packages:** 0 (direct + transitive across all 4 projects).
-- **Line coverage (Cobertura):** **49.28%** overall (999 / 2,027 lines) —
-  `HelpDesk.Contracts` **92.59%**, `HelpDesk.Api` **50.59%**, `HelpDesk.Mvc`
-  **32.68%** (includes generated Razor view code).
+- **Line coverage (Cobertura, 81 tests):** **48.92%** overall (1,005 / 2,054 lines; **31.85%** branch, 281 / 882) —
+  `HelpDesk.Contracts` **92.59%**, `HelpDesk.Api` **50.80%**, `HelpDesk.Mvc`
+  **31.27%** (includes generated EF migrations and compiled Razor view code).
 - **100-ticket payload micro-benchmark (fresh SQLite DB, UTF-8 bytes):**
   - `GET /api/Ticket/All`: **31,194 bytes**
   - `GET /api/Ticket/Search?page=1&pageSize=10`: **3,238 bytes** (**89.62% reduction, 9.63× smaller**)
@@ -210,6 +210,10 @@ dotnet list package --vulnerable --include-transitive
 - **Existing LocalDB missing `TicketEvents`:** Run
   `dotnet ef database update --project HelpDesk.Api --startup-project HelpDesk.Api`.
 - **No SQL Server LocalDB:** Use Docker Compose (Option A) or SQLite (Option C).
+- **HTTP-only Docker Compose warnings:** `UseHttpsRedirection`, `HTTP_PORTS`
+  override, and ephemeral MVC `DataProtection-Keys` warnings are expected
+  in local HTTP-only containers; terminate TLS at a reverse proxy and mount a
+  key-ring volume for production.
 
 ## RAG Documentation Evaluation
 
