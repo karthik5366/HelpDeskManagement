@@ -11,4 +11,6 @@ public interface ITicketService
     Task<TicketResponse> CreateTicketAsync(CreateTicketRequest request, CancellationToken cancellationToken = default);
     Task<bool> UpdateTicketAsync(int id, UpdateTicketRequest request, CancellationToken cancellationToken = default);
     Task<bool> DeleteTicketAsync(int id, CancellationToken cancellationToken = default);
+    Task<List<TicketEventResponse>> GetEventsAsync(int id, CancellationToken cancellationToken = default);
+    Task<TicketEventResponse?> AddCommentAsync(int id, CreateCommentRequest request, CancellationToken cancellationToken = default);
 }

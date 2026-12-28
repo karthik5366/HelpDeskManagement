@@ -82,6 +82,33 @@ public sealed class TicketService : ITicketService
         return true;
     }
 
+    public async Task<List<TicketEventResponse>> GetEventsAsync(int id, CancellationToken cancellationToken = default)
+    {
+        using var response = await _httpClient.GetAsync($"api/Ticket/{id}/Events", cancellationToken);
+        if (response.StatusCode == HttpStatusCode.NotFound)
+        {
+            return [];
+        }
+
+        await EnsureSuccessOrThrowAsync(response, cancellationToken);
+        return await response.Content.ReadFromJsonAsync<List<TicketEventResponse>>(cancellationToken) ?? [];
+    }
+
+    public async Task<TicketEventResponse?> AddCommentAsync(
+        int id,
+        CreateCommentRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        using var response = await _httpClient.PostAsJsonAsync($"api/Ticket/{id}/Comments", request, cancellationToken);
+        if (response.StatusCode == HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+
+        await EnsureSuccessOrThrowAsync(response, cancellationToken);
+        return await response.Content.ReadFromJsonAsync<TicketEventResponse>(cancellationToken);
+    }
+
     private static async Task EnsureSuccessOrThrowAsync(HttpResponseMessage response, CancellationToken cancellationToken)
     {
         if (response.IsSuccessStatusCode)

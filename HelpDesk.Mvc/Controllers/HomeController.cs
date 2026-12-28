@@ -77,7 +77,7 @@ public class HomeController : Controller
         }
     }
 
-    // 3. View Ticket Details
+    // 3. View Ticket Details + Activity Timeline
     public async Task<IActionResult> Details(int id, CancellationToken cancellationToken = default)
     {
         try
@@ -88,13 +88,80 @@ public class HomeController : Controller
                 return NotFound();
             }
 
-            return View(ticket);
+            var events = await _ticketService.GetEventsAsync(id, cancellationToken);
+            var viewModel = new TicketDetailsViewModel
+            {
+                Ticket = ticket,
+                Events = events,
+                NewComment = new CreateCommentRequest()
+            };
+
+            return View(viewModel);
         }
         catch (Exception ex) when (IsApiUnavailable(ex))
         {
             _logger.LogError(ex, "Failed to load details for ticket {TicketId}.", id);
             TempData["ErrorMessage"] = "Unable to load ticket details from the help desk API right now.";
             return RedirectToAction(nameof(Index));
+        }
+    }
+
+    // 3b. Add Comment to Ticket (POST)
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> AddComment(
+        int id,
+        [Bind(Prefix = "NewComment")] CreateCommentRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        if (!ModelState.IsValid)
+        {
+            try
+            {
+                var ticket = await _ticketService.GetTicketByIdAsync(id, cancellationToken);
+                if (ticket is null)
+                {
+                    return NotFound();
+                }
+
+                var events = await _ticketService.GetEventsAsync(id, cancellationToken);
+                return View(nameof(Details), new TicketDetailsViewModel
+                {
+                    Ticket = ticket,
+                    Events = events,
+                    NewComment = request
+                });
+            }
+            catch (Exception ex) when (IsApiUnavailable(ex))
+            {
+                _logger.LogError(ex, "Failed to reload ticket {TicketId} after invalid comment submission.", id);
+                TempData["ErrorMessage"] = "Unable to load ticket details right now.";
+                return RedirectToAction(nameof(Index));
+            }
+        }
+
+        try
+        {
+            var created = await _ticketService.AddCommentAsync(id, request, cancellationToken);
+            if (created is null)
+            {
+                return NotFound();
+            }
+
+            TempData["SuccessMessage"] = "Comment added to the ticket timeline.";
+            return RedirectToAction(nameof(Details), new { id });
+        }
+        catch (ApiRequestException ex) when (ex.StatusCode == HttpStatusCode.BadRequest)
+        {
+            _logger.LogWarning(ex, "API rejected comment for ticket {TicketId} with validation error.", id);
+            TempData["ErrorMessage"] = ex.Message;
+            return RedirectToAction(nameof(Details), new { id });
+        }
+        catch (Exception ex) when (IsApiUnavailable(ex))
+        {
+            _logger.LogError(ex, "Failed to add comment for ticket {TicketId}.", id);
+            TempData["ErrorMessage"] = "Unable to add the comment right now. Please try again.";
+            return RedirectToAction(nameof(Details), new { id });
         }
     }
 

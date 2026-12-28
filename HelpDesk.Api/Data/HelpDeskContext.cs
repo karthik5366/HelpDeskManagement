@@ -9,6 +9,7 @@ public class HelpDeskContext : DbContext
     public HelpDeskContext(DbContextOptions<HelpDeskContext> options) : base(options) { }
 
     public DbSet<Ticket> Tickets => Set<Ticket>();
+    public DbSet<TicketEvent> TicketEvents => Set<TicketEvent>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -47,6 +48,35 @@ public class HelpDeskContext : DbContext
 
             entity.HasIndex(t => t.CreatedDate)
                 .HasDatabaseName("IX_Tickets_CreatedDate");
+        });
+
+        modelBuilder.Entity<TicketEvent>(entity =>
+        {
+            entity.ToTable("TicketEvents");
+            entity.HasKey(e => e.Id);
+
+            entity.Property(e => e.EventType)
+                .IsRequired()
+                .HasMaxLength(TicketEventTypes.EventTypeMaxLength);
+
+            entity.Property(e => e.Message)
+                .IsRequired()
+                .HasMaxLength(TicketEventTypes.MessageMaxLength);
+
+            entity.Property(e => e.Actor)
+                .IsRequired()
+                .HasMaxLength(TicketEventTypes.ActorMaxLength);
+
+            entity.Property(e => e.CreatedAtUtc)
+                .IsRequired();
+
+            entity.HasOne(e => e.Ticket)
+                .WithMany(t => t.Events)
+                .HasForeignKey(e => e.TicketId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasIndex(e => new { e.TicketId, e.CreatedAtUtc })
+                .HasDatabaseName("IX_TicketEvents_TicketId_CreatedAtUtc");
         });
     }
 }

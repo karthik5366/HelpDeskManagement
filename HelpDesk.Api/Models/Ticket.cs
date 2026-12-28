@@ -28,4 +28,6 @@ public class Ticket
     public string RaisedBy { get; set; } = string.Empty;
 
     public DateTime CreatedDate { get; set; }
+
+    public ICollection<TicketEvent> Events { get; set; } = new List<TicketEvent>();
 }

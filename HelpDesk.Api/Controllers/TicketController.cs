@@ -171,6 +171,50 @@ public class TicketController : ControllerBase
         return NoContent();
     }
 
+    // GET: /api/Ticket/{id}/Events
+    [HttpGet("{id:int}/Events")]
+    [ProducesResponseType<List<TicketEventResponse>>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetEvents(int id, CancellationToken cancellationToken = default)
+    {
+        var events = await _repository.GetEventsAsync(id, cancellationToken);
+        if (events is null)
+        {
+            _logger.LogInformation("Events requested for missing ticket {TicketId}.", id);
+            return NotFound();
+        }
+
+        return Ok(events.Select(ToEventResponse).ToList());
+    }
+
+    // POST: /api/Ticket/{id}/Comments
+    [HttpPost("{id:int}/Comments")]
+    [ProducesResponseType<TicketEventResponse>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> AddComment(
+        int id,
+        [FromBody] CreateCommentRequest? request,
+        CancellationToken cancellationToken = default)
+    {
+        if (request is null)
+        {
+            _logger.LogWarning("Rejected add comment request for ticket {TicketId} with null body.", id);
+            return BadRequest();
+        }
+
+        var actor = string.IsNullOrWhiteSpace(request.Actor) ? "Agent" : request.Actor.Trim();
+        var created = await _repository.AddCommentAsync(id, request.Message.Trim(), actor, cancellationToken);
+        if (created is null)
+        {
+            _logger.LogInformation("Comment skipped because ticket {TicketId} was not found.", id);
+            return NotFound();
+        }
+
+        _logger.LogInformation("Added comment event {EventId} to ticket {TicketId}.", created.Id, id);
+        return CreatedAtAction(nameof(GetEvents), new { id }, ToEventResponse(created));
+    }
+
     private static TicketResponse ToResponse(Ticket ticket) =>
         new(
             ticket.Id,
@@ -180,4 +224,13 @@ public class TicketController : ControllerBase
             ticket.Status,
             ticket.RaisedBy,
             DateTime.SpecifyKind(ticket.CreatedDate, DateTimeKind.Utc));
+
+    private static TicketEventResponse ToEventResponse(TicketEvent ticketEvent) =>
+        new(
+            ticketEvent.Id,
+            ticketEvent.TicketId,
+            ticketEvent.EventType,
+            ticketEvent.Message,
+            ticketEvent.Actor,
+            DateTime.SpecifyKind(ticketEvent.CreatedAtUtc, DateTimeKind.Utc));
 }
