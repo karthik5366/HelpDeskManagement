@@ -1,4 +1,4 @@
-﻿using HelpDesk.Api.Models;
+using HelpDesk.Api.Models;
 using HelpDesk.Contracts;
 using Microsoft.EntityFrameworkCore;
 
